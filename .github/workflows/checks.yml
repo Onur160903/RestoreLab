@@ -40,4 +40,4 @@ jobs:
       - name: Check the browser engine
         run: |
           node --check docs/app.mjs
-          node --test test_engine.mjs
+          node --test test_engine.mjs test_service.mjs

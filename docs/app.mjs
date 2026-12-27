@@ -1,8 +1,25 @@
 import { inspect } from './engine.mjs';
+import { compareRuns, runs, seconds } from './service.mjs';
 
 const $ = id => document.getElementById(id);
 const words = {
   en: {
+    service: 'Restart check', serviceTitle: 'Did the lap record survive?',
+    serviceSub: 'Car 04 set a new record. See what the race service returned after restoring each backup.',
+    current: 'Latest', stale: 'Older', incomplete: 'Incomplete',
+    runError: 'The restart report is missing or inconsistent. Run the Python drill locally.',
+    car: 'Car 04 · Best lap', before: 'Before shutdown', after: 'After restart',
+    hashCheck: 'Matching files', boot: 'Race service', saved: 'Record recovered',
+    blocked: 'Blocked', yes: 'Yes', no: 'No', unknown: 'No restart',
+    report: 'Results (JSON)', instructions: 'How it works',
+    serviceNote: 'Results from the local Python drill. This page does not start a service.',
+    serviceExplain: 'Use Git and Python 3.11 or newer. The temporary HTTP service runs on your computer at 127.0.0.1.',
+    expectedFail: 'This example deliberately fails the check and exits with code 1.',
+    outcomes: {
+      current: ['Record recovered', 'The backup includes the new lap. A fresh process read the same race, route and times from the restored files.'],
+      stale: ['Record lost', 'All files match the backup, but it was taken before the record lap. The service started with the old time.'],
+      missing: ['Restart blocked', 'The backup lacks world/roads.csv. Without the roads, the checkpoints do not form a track.'],
+    },
     title: 'Which backup is intact?',
     sub: 'Compare three saves from a racing game. Your browser checks each ZIP against the original.',
     files: 'File check', expand: 'Select a file to compare checksums.', manifest: 'Original hashes',
@@ -18,6 +35,22 @@ const words = {
     limited: 'Select and copy the commands above.', unavailable: 'No file',
   },
   de: {
+    service: 'Neustart', serviceTitle: 'Bleibt die Bestzeit erhalten?',
+    serviceSub: 'Auto 04 fährt einen Rekord. Vergleiche, welche Zeit der Renndienst nach dem Wiederherstellen meldet.',
+    current: 'Aktuell', stale: 'Älter', incomplete: 'Lückenhaft',
+    runError: 'Der Bericht fehlt oder ist widersprüchlich. Starte die Übung lokal mit Python.',
+    car: 'Auto 04 · Bestzeit', before: 'Vor dem Stopp', after: 'Nach dem Neustart',
+    hashCheck: 'Identische Dateien', boot: 'Renndienst', saved: 'Rekord erhalten',
+    blocked: 'Blockiert', yes: 'Ja', no: 'Nein', unknown: 'Kein Neustart',
+    report: 'Ergebnisse (JSON)', instructions: 'So funktioniert es',
+    serviceNote: 'Ergebnisse der lokalen Python-Übung. Im Browser startet kein Dienst.',
+    serviceExplain: 'Du brauchst Git und Python ab 3.11. Der kurze HTTP-Test läuft nur auf deinem Rechner unter 127.0.0.1.',
+    expectedFail: 'Bei diesem Beispiel schlägt die Prüfung absichtlich mit Rückgabecode 1 fehl.',
+    outcomes: {
+      current: ['Bestzeit erhalten', 'Im Backup steckt die neue Bestzeit. Nach dem Neustart stimmen auch Strecke, Runden und alle weiteren Zeiten.'],
+      stale: ['Bestzeit verloren', 'Alle Dateien passen zum Backup. Es entstand aber vor der Rekordrunde. Der Dienst startet mit der alten Zeit.'],
+      missing: ['Neustart blockiert', 'Im Backup fehlt world/roads.csv. Ohne die Straßen ergeben die Kontrollpunkte keine befahrbare Strecke.'],
+    },
     title: 'Welches Backup ist intakt?',
     sub: 'Vergleiche drei Spielstände eines Rennspiels. Dein Browser vergleicht jede ZIP-Datei mit dem Original.',
     files: 'Dateiprüfung', expand: 'Datei anklicken und Prüfsummen vergleichen.', manifest: 'Prüfsummen',
@@ -35,11 +68,20 @@ const words = {
 };
 
 const cases = ['clean', 'missing', 'changed'];
-const query = new URL(location.href).searchParams;
-let language = query.get('lang') ?? navigator.language.slice(0, 2);
-if (language !== 'de') language = 'en';
-let choice = cases.includes(query.get('case')) ? query.get('case') : 'missing';
-let data;
+let language, choice, run;
+let data, recovery;
+const clone = 'git clone https://github.com/Onur160903/RestoreLab.git\ncd RestoreLab\npython restorelab.py ';
+const repo = 'https://github.com/Onur160903/RestoreLab';
+
+function readPage() {
+  const query = new URL(location.href).searchParams;
+  language = query.get('lang') ?? navigator.language.slice(0, 2);
+  if (language !== 'de') language = 'en';
+  choice = cases.includes(query.get('case')) ? query.get('case') : 'missing';
+  run = runs.includes(query.get('run')) ? query.get('run') : 'stale';
+  render();
+}
+
 function svg(path) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
 }
@@ -92,12 +134,46 @@ function fileRow(row, t) {
   return details;
 }
 
+function renderService(t) {
+  for (const button of $('runs').children) button.setAttribute('aria-pressed', button.dataset.run === run);
+  if (!recovery) return;
+  const {before, after, matched, files, ok} = recovery[run];
+  $('before').textContent = seconds(before, language);
+  $('after').textContent = after === null ? '—' : seconds(after, language);
+  $('delta').textContent = after === null ? t.unknown : (ok ? '±' : '+') + seconds(after - before, language);
+  $('delta').className = ok ? 'same' : 'lost';
+  const [outcome, reason] = t.outcomes[run];
+  $('outcome').textContent = outcome;
+  $('reason').textContent = reason;
+  $('hash-check').textContent = matched + ' / ' + files;
+  $('boot').textContent = after === null ? t.blocked : 'GET /race · 200';
+  $('saved').textContent = after === null ? '—' : ok ? t.yes : t.no;
+  $('recovery').hidden = false;
+}
+
 function render() {
   const t = words[language];
+  const service = location.hash === '#service';
   document.documentElement.lang = language;
-  document.title = 'RestoreLab · ' + t.title;
+  $('page-title').textContent = service ? t.serviceTitle : t.title;
+  $('subtitle').textContent = service ? t.serviceSub : t.sub;
+  document.title = 'RestoreLab · ' + $('page-title').textContent;
   for (const node of document.querySelectorAll('[data-i]')) node.textContent = t[node.dataset.i];
   for (const lang of ['en','de']) $(lang).setAttribute('aria-pressed', lang === language);
+  $('archive-panel').hidden = service;
+  $('service-panel').hidden = !service;
+  $(service ? 'service-tab' : 'files-tab').setAttribute('aria-current', 'page');
+  $(service ? 'files-tab' : 'service-tab').removeAttribute('aria-current');
+  $('steps').href = repo + (language === 'de' ? '/blob/main/README.de.md#neustart-des-renndienstes' : '#restart-the-race-service');
+  $('guide').href = service ? $('steps').href : repo + (language === 'de' ? '/blob/main/README.de.md#eigene-zip-prüfen' : '#check-your-own-backup');
+  $('guide').textContent = service ? t.instructions : t.guide;
+  $('explain').textContent = service ? t.serviceExplain + (run === 'current' ? '' : ' ' + t.expectedFail) : t.explain;
+  $('commands').textContent = clone + (service ? 'service --case ' + run : 'demo');
+  if (service) {
+    document.querySelector('footer span').textContent = t.serviceNote;
+    renderService(t);
+    return;
+  }
   $('error').textContent = t.error;
   if (!data) return;
   const { rows, bytes } = data[choice];
@@ -115,15 +191,19 @@ function render() {
   $('download').href = './samples/' + choice + '.zip';
   $('report').hidden = false;
 }
-function change(lang, sample) {
+function change(lang, sample, variant = run) {
   language = lang;
   choice = sample;
+  run = variant;
   const url = new URL(location.href);
   url.searchParams.set('lang', language);
-  url.searchParams.set('case', choice);
+  if (location.hash === '#service') url.searchParams.set('run', run);
+  else url.searchParams.set('case', choice);
   history.replaceState(null, '', url);
   render();
 }
+window.addEventListener('hashchange', readPage);
+for (const button of $('runs').children) button.onclick = () => change(language, choice, button.dataset.run);
 for (const lang of ['en','de']) $(lang).onclick = () => change(lang, choice);
 $('open').onclick = () => { $('copy').textContent = words[language].copy; $('local').showModal(); };
 $('copy').onclick = async () => {
@@ -145,7 +225,13 @@ async function load(path) {
   if (!response.ok) throw new Error('Sample missing');
   return response;
 }
-render();
+readPage();
+load('service.json').then(response => response.json()).then(reports => {
+  recovery = compareRuns(reports);
+  if (location.hash === '#service') renderService(words[language]);
+}).catch(() => {
+  $('run-error').hidden = false;
+});
 try {
   const manifest = await (await load('manifest.json')).json();
   const reports = await Promise.all(cases.map(async id => {
@@ -165,7 +251,7 @@ try {
     button.onclick = () => change(language, id);
     $('picker').append(button);
   }
-  render();
+  if (location.hash !== '#service') render();
 } catch {
   $('report').hidden = true;
   $('error').hidden = false;
