@@ -1,0 +1,101 @@
+{
+  "current": {
+    "after": {
+      "best_ms": {
+        "04": 81050,
+        "12": 85080
+      },
+      "laps": 3,
+      "route": [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      "track": "quarry",
+      "weather": "dry"
+    },
+    "before": {
+      "best_ms": {
+        "04": 81050,
+        "12": 85080
+      },
+      "laps": 3,
+      "route": [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      "track": "quarry",
+      "weather": "dry"
+    },
+    "case": "current",
+    "files": 5,
+    "matched": 5,
+    "missing": [],
+    "ok": true
+  },
+  "missing": {
+    "after": null,
+    "before": {
+      "best_ms": {
+        "04": 81050,
+        "12": 85080
+      },
+      "laps": 3,
+      "route": [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      "track": "quarry",
+      "weather": "dry"
+    },
+    "case": "missing",
+    "files": 5,
+    "matched": 4,
+    "missing": [
+      "world/roads.csv"
+    ],
+    "ok": false
+  },
+  "stale": {
+    "after": {
+      "best_ms": {
+        "04": 83420,
+        "12": 85080
+      },
+      "laps": 3,
+      "route": [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      "track": "quarry",
+      "weather": "dry"
+    },
+    "before": {
+      "best_ms": {
+        "04": 81050,
+        "12": 85080
+      },
+      "laps": 3,
+      "route": [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      "track": "quarry",
+      "weather": "dry"
+    },
+    "case": "stale",
+    "files": 5,
+    "matched": 5,
+    "missing": [],
+    "ok": false
+  }
+}

@@ -35,5 +35,22 @@ def build(output: Path) -> None:
                 archive.writestr(info, data)
 
 
+def build_service_reports(output: Path) -> None:
+    """Capture only synthetic race state, with no machine paths, ports or timings."""
+    from restorelab import SERVICE_CASES, service_drill
+
+    reports = {case: service_drill(case) for case in SERVICE_CASES}
+    encoded = json.dumps(reports, sort_keys=True, indent=2)
+    (output / "service.json").write_bytes((encoded + "\n").encode())
+
+
 if __name__ == "__main__":
-    build(Path(__file__).resolve().parent / "docs" / "samples")
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--service", action="store_true", help="Also run the local HTTP drills")
+    args = parser.parse_args()
+    samples = Path(__file__).resolve().parent / "docs" / "samples"
+    build(samples)
+    if args.service:
+        build_service_reports(samples)

@@ -1,5 +1,7 @@
 """Exercise the race service on loopback with isolated, on-disk game saves."""
 
+import contextlib
+import io
 import json
 from pathlib import Path
 import socket
@@ -8,6 +10,7 @@ import unittest
 
 from fixtures import FILES
 from race_service import running, request
+import restorelab
 
 
 class RaceServiceTests(unittest.TestCase):
@@ -58,6 +61,39 @@ class RaceServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "grid"):
             with running(self.root):
                 self.fail("service accepted a missing car")
+
+
+class RecoveryTests(unittest.TestCase):
+    def run_service(self, case, status):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = restorelab.main(["service", "--case", case, "--json"])
+        self.assertEqual(result, status, out.getvalue())
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["case"], case)
+        self.assertEqual(report["before"], {
+            "track": "quarry", "laps": 3, "weather": "dry", "route": ["A", "B", "C", "A"],
+            "best_ms": {"04": 81050, "12": 85080},
+        })
+        self.assertEqual(report["ok"], status == 0)
+        return report
+
+    def test_latest_checkpoint_survives_the_restore(self):
+        report = self.run_service("current", 0)
+        self.assertEqual(report["matched"], 5)
+        self.assertEqual(report["after"], report["before"])
+
+    def test_older_snapshot_matches_its_manifest_but_loses_the_update(self):
+        report = self.run_service("stale", 1)
+        self.assertEqual(report["matched"], 5)
+        self.assertEqual(report["after"]["best_ms"]["04"], 83420)
+        self.assertNotEqual(report["before"], report["after"])
+
+    def test_incomplete_restore_does_not_start_the_service(self):
+        report = self.run_service("missing", 1)
+        self.assertEqual(report["matched"], 4)
+        self.assertEqual(report["missing"], ["world/roads.csv"])
+        self.assertIsNone(report["after"])
 
 
 if __name__ == "__main__":
