@@ -10,6 +10,8 @@
 2. Klicke auf **Aktuell**. Beide Sicherungen enthalten fünf korrekte Dateien. Nur die neuere enthält den letzten Rekord.
 3. Klicke auf **Lückenhaft**. Die Datei für die Straßen fehlt. Die Prüfung stoppt den Neustart, bevor der Dienst eine unvollständige Strecke lädt.
 
+Der obere Punkt markiert die letzte bestätigte Bestzeit. Der untere zeigt die Zeit nach der Wiederherstellung. Auf derselben Skala von 80 bis 84 Sekunden siehst du beim älteren Backup einen Verlust von **2,370 Sekunden**. Beim aktuellen Backup stehen beide Punkte bei 81,050 Sekunden. Ohne Neustart fehlt der zweite Punkt.
+
 Die Webseite zeigt die [gemessenen Ergebnisse](docs/samples/service.json) der Python-Übung. **Lokal testen** zeigt dir die Befehle für den ausgewählten Fall. Du brauchst Git und Python ab 3.11. Zusätzliche Pakete sind für die Übung überflüssig.
 
 ```sh
@@ -43,6 +45,8 @@ Die Übung räumt ihre temporären Daten auf und beendet die Prozesse automatisc
 ## Dateiprüfung
 
 Öffne [Backup C](https://onur160903.github.io/RestoreLab/?case=changed&lang=de), klappe `config/server.ini` auf und wechsle zu **Backup A**. Die Datei hat in beiden Sicherungen 39 Byte. Aus drei Runden wurden aber acht. Schon diese eine Ziffer verändert die SHA-256-Prüfsumme.
+
+Die geöffnete Datei bleibt beim Wechsel aufgeklappt. Wähle jetzt [Backup B](https://onur160903.github.io/RestoreLab/?case=missing&lang=de) und öffne `world/roads.csv`. Der Streckenplan liest die Kontrollpunkte in Metern und die Rundenzahl aus der ZIP-Datei. Drei orange Kreuze markieren die fehlenden Verbindungen. Die gestrichelten Linien zeigen, wo die Straßen im Original verlaufen. Bei einer vollständigen Strecke steht die gepunktete Linie von B nach C für Schotter.
 
 Im Projektordner kannst du drei ZIP-Dateien auf der Festplatte prüfen.
 
@@ -100,4 +104,4 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 `fixtures.py --service` erzeugt die Beispieldateien und die Ergebnisse der drei HTTP-Übungen in `docs/samples` neu. Der anschließende Git-Vergleich sollte keine Änderungen zeigen. Öffne danach die [lokale Dateiprüfung](http://127.0.0.1:8080/?lang=de) oder den [Neustartvergleich](http://127.0.0.1:8080/?lang=de#service). Mit Strg+C beendest du die lokale Webseite.
 
-Der Browser prüft die mitgelieferten ZIP-Dateien im Arbeitsspeicher. Er bietet keinen Upload an. Die Schrift [Manrope](docs/fonts/OFL.txt) liegt lokal im Projekt und steht unter der SIL Open Font License 1.1.
+Der Browser prüft die mitgelieferten ZIP-Dateien im Arbeitsspeicher. Er bietet keinen Upload an. Die Schriften [Archivo](docs/fonts/OFL-archivo.txt) und [IBM Plex Mono](docs/fonts/OFL-ibm-plex-mono.txt) liegen lokal im Projekt und stehen unter der SIL Open Font License 1.1.

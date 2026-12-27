@@ -6,7 +6,8 @@
   <meta name="description" content="Check three game backups in your browser, then see which lap record survives a real local service restart.">
   <title>RestoreLab · Game backups</title>
   <link rel="icon" href="./icon.svg">
-  <link rel="preload" href="./fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
@@ -38,47 +39,62 @@
     </div>
     <noscript>Enable JavaScript to check the samples, or run the Python demo from GitHub.</noscript>
     <div id="archive-panel">
-    <nav id="picker" class="picker" aria-label="Backups"></nav>
-    <p id="error" role="alert" hidden></p>
-    <section class="report" id="report" hidden>
-      <div class="summary">
-        <div class="art" id="art" aria-hidden="true"></div>
-        <div class="finding" aria-live="polite" aria-atomic="true">
-          <div id="score"></div>
-          <h2 id="verdict"></h2>
-          <p id="hint"></p>
+      <p id="error" role="alert" hidden></p>
+      <section class="report" id="report" hidden>
+        <div class="instrument">
+          <nav id="picker" class="picker" aria-label="Backups"></nav>
+          <figure data-picture aria-labelledby="plan-title">
+            <figcaption class="head">
+              <h2 id="plan-title" data-i="track">Quarry · Track map</h2>
+              <span id="lap-count">3 laps</span>
+            </figcaption>
+            <div class="art" id="art" aria-hidden="true"></div>
+            <span id="coordinates" class="sr"></span><span id="surface" class="sr"></span>
+            <div class="readout"><span id="road-count"></span><span id="map-key"></span></div>
+          </figure>
         </div>
-      </div>
-      <div class="results">
-        <div class="head"><h2 data-i="files">File check</h2><a id="download" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span id="size"></span></a></div>
-        <div id="rows"></div>
-        <div class="foot">
-          <span data-i="expand">Select a file to compare checksums.</span>
-          <a href="./samples/manifest.json" data-i="manifest">Original hashes</a>
+        <div class="results">
+          <div class="diagnosis" aria-live="polite" aria-atomic="true">
+            <div class="head"><h2 id="verdict"></h2><span id="score"></span></div>
+            <p id="hint"></p>
+          </div>
+          <div id="rows"></div>
+          <div class="foot">
+            <span data-i="expand">Select a file to compare checksums.</span>
+            <a href="./samples/manifest.json" data-i="manifest">Original hashes</a>
+            <a id="download" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span id="size"></span></a>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
     </div>
     <div id="service-panel" hidden>
-      <nav id="runs" class="picker" aria-label="Snapshot / Sicherung">
-        <button data-run="current" data-i="current"></button>
-        <button data-run="stale" data-i="stale"></button>
-        <button data-run="missing" data-i="incomplete"></button>
-      </nav>
       <p id="run-error" role="alert" data-i="runError" hidden></p>
       <section id="recovery" class="report" hidden>
-        <div class="times">
-          <div class="car">
-            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 29V4m0 1c8-6 14 6 23 0v15c-9 6-15-6-23 0"/><path d="M5 5q4-3 8-1v7q-4-2-8 1zM13 11l8 3v7l-8-3zM21 7q4 1 7-2v7q-3 3-7 2z" fill="currentColor" stroke="none"/></svg>
-            <span data-i="car"></span>
-          </div>
-          <dl>
-            <dt data-i="before"></dt>
-            <dd id="before"></dd>
-            <dt data-i="after"></dt>
-            <dd id="after"></dd>
-          </dl>
-          <span id="delta"></span>
+        <div class="instrument">
+          <nav id="runs" class="picker" aria-label="Snapshot / Sicherung">
+            <button data-run="current" data-i="current"></button>
+            <button data-run="stale" data-i="stale"></button>
+            <button data-run="missing" data-i="incomplete"></button>
+          </nav>
+          <figure data-picture aria-labelledby="lap-title" id="timing">
+            <figcaption class="head">
+              <h2 id="lap-title" data-i="car">Car 04 · Best lap</h2>
+              <span class="flag" aria-hidden="true"></span>
+            </figcaption>
+            <div id="ruler">
+              <div class="reading"><span data-i="before"></span><b id="before"></b></div>
+              <div class="scale" aria-hidden="true">
+                <div id="ticks"></div>
+                <div class="band"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d="M0 0 100 100" vector-effect="non-scaling-stroke"/>
+                </svg></div>
+                <span class="dot original"></span>
+                <span class="dot restored"></span>
+              </div>
+              <div class="reading"><span data-i="after"></span><b id="after"></b></div>
+            </div>
+            <div class="readout"><span data-i="difference"></span><strong id="delta"></strong></div>
+          </figure>
         </div>
         <div class="results">
           <div class="diagnosis" aria-live="polite" aria-atomic="true">

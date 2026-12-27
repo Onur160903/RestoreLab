@@ -35,6 +35,16 @@ export function compareRuns(reports) {
   return result;
 }
 
+// A shared, zoomed ruler keeps a given lap in the same position in every view.
+export function lapScale(recovery) {
+  const {before, after} = recovery.stale;
+  const step = Math.ceil((after - before) / 3000) * 1000;
+  const start = Math.max(0, Math.floor(before / step) * step - step);
+  const count = Math.ceil((after - start) / step);
+  const ticks = Array.from({length: count + 1}, (_, i) => (start + i * step) / 1000);
+  return { ticks, percent: ms => ms === null ? null : 100 * (ms - start) / (count * step) };
+}
+
 export function seconds(ms, language) {
   return (ms / 1000).toLocaleString(language, {
     minimumFractionDigits: 3, maximumFractionDigits: 3, useGrouping: false,
