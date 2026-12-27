@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+output/
+*.zip
+!docs/samples/clean.zip
+!docs/samples/missing.zip
+!docs/samples/changed.zip
+.env*
+*.log

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "config/server.ini": "d1abfe9c4248bebabf3c4edbfea9ce5841cc54edd37b2ad870b35070842a73e1",
+    "progress/records.csv": "6bc90af1a6577d4aa0a46a7a4e6f33d45092ca68eab56bc4447393017c185532",
+    "race/grid.json": "58f480ea4ac26976507560410aba98662e539f4453f92dc666bb42bf6fdcce9e",
+    "world/checkpoints.csv": "cebcc393413232d90b28ff2bfbcffbf80cb2a9d462fbcb8613387c8d47415bd0",
+    "world/roads.csv": "149aea1b51779b0772b4621ea7e82a6d5b5eef79061030fbb004182e6dc33287"
+  }
+}
