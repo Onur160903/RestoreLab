@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare three sample game backups. Find a missing road file and a silent one-byte change with SHA-256, right in your browser.">
+  <title>RestoreLab · Game backups</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="preload" href="./fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="./"><img src="icon.svg" width="36" height="36" alt="">RestoreLab</a>
+      <nav>
+        <div class="switch" aria-label="Language / Sprache" role="group">
+          <button lang="en" id="en">EN</button><button lang="de" id="de">DE</button>
+        </div>
+        <a class="repo" href="https://github.com/Onur160903/RestoreLab">GitHub
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1 data-i="title">Which backup is intact?</h1>
+        <p data-i="sub">Compare three saves from a racing game. Each ZIP is checked in your browser.</p>
+      </div>
+      <button id="open" class="action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg><span data-i="local">Run locally</span></button>
+    </div>
+    <nav id="picker" aria-label="Backups"></nav>
+    <noscript>Enable JavaScript to check the samples, or run the Python demo from GitHub.</noscript>
+    <p id="error" role="alert" hidden></p>
+    <section class="report" id="report" hidden>
+      <div class="summary">
+        <div class="art" id="art" aria-hidden="true"></div>
+        <div class="finding" aria-live="polite" aria-atomic="true">
+          <div id="score"></div>
+          <h2 id="verdict"></h2>
+          <p id="hint"></p>
+        </div>
+      </div>
+      <div class="results">
+        <div class="head"><h2 data-i="files">File check</h2><a id="download" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span id="size"></span></a></div>
+        <div id="rows"></div>
+        <div class="foot">
+          <span data-i="expand">Select a file to compare checksums.</span>
+          <a href="./samples/manifest.json" data-i="manifest">Original hashes</a>
+        </div>
+      </div>
+    </section>
+    <footer><span data-i="note">Sample data only. No uploads.</span><a href="https://github.com/Onur160903">Onur160903</a></footer>
+  </main>
+  <dialog id="local" aria-labelledby="modal-heading">
+    <div class="head"><h2 data-i="local" id="modal-heading">Run locally</h2>
+      <form method="dialog"><button class="close" aria-label="Close / Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg></button></form>
+    </div>
+    <p data-i="explain"></p>
+    <pre id="commands">git clone https://github.com/Onur160903/RestoreLab.git
+cd RestoreLab
+python restorelab.py demo</pre>
+    <div class="head"><button id="copy" class="action" data-i="copy"></button>
+    <a href="https://github.com/Onur160903/RestoreLab#check-your-own-backup" data-i="guide"></a></div>
+  </dialog>
+</body>
+</html>
