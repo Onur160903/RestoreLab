@@ -1,20 +1,50 @@
 # RestoreLab
 
-[Try the browser demo](https://onur160903.github.io/RestoreLab/?case=changed&lang=en) · [Deutsch](https://onur160903.github.io/RestoreLab/?case=changed&lang=de) · [Windows and Linux checks](https://github.com/Onur160903/RestoreLab/actions/workflows/checks.yml)
+[Try the restart check](https://onur160903.github.io/RestoreLab/?lang=en#service) · [Check a ZIP](https://onur160903.github.io/RestoreLab/?case=changed&lang=en) · [Deutsche Anleitung](README.de.md) · [Windows and Linux checks](https://github.com/Onur160903/RestoreLab/actions/workflows/checks.yml)
 
-Two backups of a racing game are both 769 bytes. One starts a three-lap race, the other starts an eight-lap race. Can you tell them apart?
+**All five files match. The service answers HTTP 200. The player's new record is gone.** RestoreLab shows how that happens with a small racing game save. It checks which files survived a restore, then asks a new process to read the race back.
 
-Open **Backup C**, expand `config/server.ini`, then switch to **Backup A**. The settings file is 39 bytes in both copies. Comparing its SHA-256 checksum with a separate record of the original catches the change.
+[![After an older backup is restored, the record slips from 81.050 to 83.420 seconds](./restart.png)](https://onur160903.github.io/RestoreLab/?lang=en#service)
 
-[![RestoreLab identifies the changed settings file and four matches](./restorelab.png)](https://onur160903.github.io/RestoreLab/?case=changed&lang=en)
+## Restart the race service
 
-## Run a restore drill
-
-With Git and Python 3.11 or newer, run the following in a terminal. No packages to install.
+Open **Older**, then **Latest** in the [restart check](https://onur160903.github.io/RestoreLab/?lang=en#service). Both archives match their own reference. Only one includes the lap the service acknowledged just before shutdown. The browser shows [recorded results](docs/samples/service.json) from the Python drill. To run it yourself, use Git and Python 3.11 or newer. No packages to install.
 
 ```sh
 git clone https://github.com/Onur160903/RestoreLab.git
 cd RestoreLab
+python restorelab.py service
+```
+
+| Case | Files | Best lap before shutdown | After recovery | Exit |
+| --- | --- | --- | --- | --- |
+| [Latest](https://onur160903.github.io/RestoreLab/?lang=en&run=current#service) | 5/5 | 81.050 s | 81.050 s | 0 |
+| [Older](https://onur160903.github.io/RestoreLab/?lang=en&run=stale#service) | 5/5 | 81.050 s | 83.420 s | 1 |
+| [Incomplete](https://onur160903.github.io/RestoreLab/?lang=en&run=missing#service) | 4/5 | 81.050 s | Restart blocked | 1 |
+
+Run either fault separately. Both intentionally exit with code 1. Add `--json` to see the full race state in milliseconds.
+
+```sh
+python restorelab.py service --case stale
+python restorelab.py service --case missing
+```
+
+1. A temporary process reads five synthetic files. It listens on an operating-system-assigned port on `127.0.0.1`. The client sends car 04's lap to `POST /records` and confirms the update with `GET /race`.
+2. With the writer idle, the drill records file hashes separately and creates a ZIP. The older case does this **before** the update. The incomplete case leaves out `world/roads.csv`.
+3. The first process stops and its temporary save is removed. RestoreLab extracts the ZIP into a new directory and checks its contents against the hashes from the backup time. A mismatch prevents startup.
+4. A new process reads the restored save. The client compares the track, weather, lap count, checkpoint order and both cars' records with the last acknowledged state. The processes and temporary files are cleaned up automatically.
+
+The service accepts only the built-in scenario. The exercise assumes a single writer and a clean shutdown. It does not test a production game server, crash durability or concurrent writes.
+
+## Run a restore drill
+
+Two backups of a racing game are both 769 bytes. One starts a three-lap race, the other starts an eight-lap race. Open [Backup C](https://onur160903.github.io/RestoreLab/?case=changed&lang=en), expand `config/server.ini`, then switch to **Backup A**. The settings file is 39 bytes in both copies. Comparing its SHA-256 checksum with a separate record of the original catches the change.
+
+[![RestoreLab identifies the changed settings file and four matches](./restorelab.png)](https://onur160903.github.io/RestoreLab/?case=changed&lang=en)
+
+From the repository root, run the file checks on disk.
+
+```sh
 python restorelab.py demo
 ```
 
@@ -55,12 +85,15 @@ Run from the repository root with Python 3.11+ and Node.js 22+.
 
 ```sh
 python -B -m unittest -v
-node --test test_engine.mjs
-python -B fixtures.py
+python -B restorelab.py demo
+python -B restorelab.py service
+node --check docs/app.mjs
+node --test test_engine.mjs test_service.mjs
+python -B fixtures.py --service
 git diff --exit-code -- docs/samples
 python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-Open [the local demo](http://127.0.0.1:8080/). The browser reads the bundled, uncompressed sample ZIPs in memory using Web Crypto. It accepts no uploads. Use the Python CLI for a restore to disk. The sample generator writes only the demo fixtures under `docs/samples` when run from the command line.
+Open [the local file check](http://127.0.0.1:8080/) or [the restart comparison](http://127.0.0.1:8080/?lang=en#service). The browser reads the bundled, uncompressed sample ZIPs in memory using Web Crypto. It accepts no uploads. The sample generator writes the ZIPs and manifest under `docs/samples`. With `--service` it also runs the three local HTTP drills and regenerates `service.json`. Stop the local site with Ctrl+C.
 
 The demo bundles [Manrope](docs/fonts/OFL.txt) via Fontsource under the SIL Open Font License 1.1.
