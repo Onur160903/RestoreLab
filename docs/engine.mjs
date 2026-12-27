@@ -51,6 +51,32 @@ function readSample(bytes) {
   return files;
 }
 
+// Read the track from the bundled ZIP only. A missing road file means no edges.
+export function trackPlan(zipBytes) {
+  const files = readSample(zipBytes);
+  const text = path => new TextDecoder('utf-8', { fatal: true }).decode(files.get(path));
+  const race = /^\[race\]\ntrack=quarry\nlaps=([38])\nweather=dry\n$/.exec(text('config/server.ini'));
+  requireSample(race);
+  const positions = text('world/checkpoints.csv').trimEnd().split('\n');
+  requireSample(positions.shift() === 'id,x_m,y_m' && positions.length === 3);
+  const points = positions.map((line, i) => {
+    const match = /^([ABC]),(\d{1,3}),(\d{1,3})$/.exec(line);
+    requireSample(match && match[1] === 'ABC'[i]);
+    return { id: match[1], x: Number(match[2]), y: Number(match[3]) };
+  });
+  const roads = [];
+  if (files.has('world/roads.csv')) {
+    const links = text('world/roads.csv').trimEnd().split('\n');
+    requireSample(links.shift() === 'from,to,surface' && links.length === 3);
+    for (const [i, line] of links.entries()) {
+      const match = /^([ABC]),([ABC]),(asphalt|gravel)$/.exec(line);
+      requireSample(match && match[1] === 'ABC'[i] && match[2] === 'BCA'[i]);
+      roads.push({ from: match[1], to: match[2], surface: match[3] });
+    }
+  }
+  return { laps: Number(race[1]), points, roads };
+}
+
 async function sha256(data) {
   const hash = await globalThis.crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');

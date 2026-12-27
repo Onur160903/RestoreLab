@@ -1,9 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compareRuns, seconds} from './docs/service.mjs';
+import {compareRuns, lapScale, seconds} from './docs/service.mjs';
 
 const reports = JSON.parse(readFileSync(new URL('./docs/samples/service.json', import.meta.url)));
+
+test('all backups share a lap-time ruler, with no point for a blocked restart', () => {
+  const recovery = compareRuns(reports);
+  const {ticks, percent} = lapScale(recovery);
+  assert.deepEqual(ticks, [80,81,82,83,84]);
+  assert.equal(percent(recovery.stale.before), 26.25);
+  assert.equal(percent(recovery.stale.after), 85.5);
+  assert.equal(percent(recovery.current.after), percent(recovery.current.before));
+  assert.equal(percent(recovery.missing.after), null);
+});
 
 test('recorded HTTP results distinguish file matches from recovered progress', () => {
   const {current, stale, missing} = compareRuns(reports);

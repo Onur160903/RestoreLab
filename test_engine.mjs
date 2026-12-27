@@ -1,13 +1,36 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { inspect } from './docs/engine.mjs';
+import { inspect, trackPlan } from './docs/engine.mjs';
 
 const sample = name => readFileSync(new URL('./docs/samples/' + name, import.meta.url));
 const manifest = JSON.parse(sample('manifest.json'));
 const clean = sample('clean.zip');
 const changed = sample('changed.zip');
 const missing = sample('missing.zip');
+
+test('track plan reads lap count, coordinates and surfaces from each archive', () => {
+  const plan = trackPlan(clean);
+  assert.deepEqual(plan.points, [{id:'A', x:0, y:0}, {id:'B', x:200, y:40}, {id:'C', x:80, y:240}]);
+  assert.deepEqual(plan.roads, [
+    {from:'A', to:'B', surface:'asphalt'}, {from:'B', to:'C', surface:'gravel'},
+    {from:'C', to:'A', surface:'asphalt'},
+  ]);
+  assert.equal(plan.laps, 3);
+  assert.deepEqual(trackPlan(missing), {...plan, roads: []});
+  assert.deepEqual(trackPlan(changed), {...plan, laps: 8});
+  const moved = Buffer.from(clean);
+  moved.write('210', clean.indexOf('200,40'));
+  assert.equal(trackPlan(moved).points[1].x, 210);
+});
+
+test('unexpected lap settings and disconnected routes do not get a scripted diagram', () => {
+  for (const [original, replacement] of [['laps=3', 'laps=4'], ['B,C,gravel', 'A,C,gravel']]) {
+    const bytes = Buffer.from(clean);
+    bytes.write(replacement, clean.indexOf(original));
+    assert.throws(() => trackPlan(bytes), /sample ZIP/);
+  }
+});
 
 test('all five clean files match their external hashes', async () => {
   const rows = await inspect(clean, manifest);
