@@ -8,7 +8,11 @@
 
 ## Restart the race service
 
-Open **Older**, then **Latest** in the [restart check](https://onur160903.github.io/RestoreLab/?lang=en#service). Both archives match their own reference. Only one includes the lap the service acknowledged just before shutdown. The browser shows [recorded results](docs/samples/service.json) from the Python drill. To run it yourself, use Git and Python 3.11 or newer. No packages to install.
+Open **Older**, then **Latest** in the [restart check](https://onur160903.github.io/RestoreLab/?lang=en#service). Both archives match their own reference. Only one includes the lap the service acknowledged just before shutdown.
+
+Read the top marker as the last confirmed lap and the bottom marker as the restored one. The scale stays at 80–84 seconds across the three examples. The older save adds **2.370 seconds**. The latest one puts both markers at 81.050 seconds. **Incomplete** has no second marker because the service could not restart.
+
+The browser shows [recorded results](docs/samples/service.json) from the Python drill. **Run locally** provides commands for the selected case. To try all three, use Git and Python 3.11 or newer. No packages to install.
 
 ```sh
 git clone https://github.com/Onur160903/RestoreLab.git
@@ -41,6 +45,8 @@ The service accepts only the built-in scenario. The exercise assumes a single wr
 Two backups of a racing game are both 769 bytes. One starts a three-lap race, the other starts an eight-lap race. Open [Backup C](https://onur160903.github.io/RestoreLab/?case=changed&lang=en), expand `config/server.ini`, then switch to **Backup A**. The settings file is 39 bytes in both copies. Comparing its SHA-256 checksum with a separate record of the original catches the change.
 
 [![RestoreLab identifies the changed settings file and four matches](./restorelab.png)](https://onur160903.github.io/RestoreLab/?case=changed&lang=en)
+
+The selected file stays open as you compare archives. Switch to [Backup B](https://onur160903.github.io/RestoreLab/?case=missing&lang=en) and expand `world/roads.csv`. The map reads checkpoint positions in metres and the lap count from that ZIP. Orange crosses mark all three missing links using the original route as a dashed guide. In an intact save the dotted section from B to C is gravel.
 
 From the repository root, run the file checks on disk.
 
@@ -96,4 +102,4 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 Open [the local file check](http://127.0.0.1:8080/) or [the restart comparison](http://127.0.0.1:8080/?lang=en#service). The browser reads the bundled, uncompressed sample ZIPs in memory using Web Crypto. It accepts no uploads. The sample generator writes the ZIPs and manifest under `docs/samples`. With `--service` it also runs the three local HTTP drills and regenerates `service.json`. Stop the local site with Ctrl+C.
 
-The demo bundles [Manrope](docs/fonts/OFL.txt) via Fontsource under the SIL Open Font License 1.1.
+The demo serves [Archivo](docs/fonts/OFL-archivo.txt) and [IBM Plex Mono](docs/fonts/OFL-ibm-plex-mono.txt) locally under the SIL Open Font License 1.1.
