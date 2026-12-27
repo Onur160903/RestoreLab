@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inspect, trackPlan } from './docs/engine.mjs';
+import { drawTrack } from './docs/track.mjs';
 
 const sample = name => readFileSync(new URL('./docs/samples/' + name, import.meta.url));
 const manifest = JSON.parse(sample('manifest.json'));
@@ -30,6 +31,17 @@ test('unexpected lap settings and disconnected routes do not get a scripted diag
     bytes.write(replacement, clean.indexOf(original));
     assert.throws(() => trackPlan(bytes), /sample ZIP/);
   }
+});
+
+test('the track map marks missing connections separately from asphalt and gravel', () => {
+  const original = trackPlan(clean);
+  const missingMap = drawTrack(trackPlan(missing), original);
+  assert.equal(missingMap.match(/class="gap"/g)?.length, 3);
+  assert.doesNotMatch(missingMap, /class="road"|NaN|Infinity/);
+  const intact = drawTrack(trackPlan(changed), original);
+  assert.equal(intact.match(/class="asphalt"/g)?.length, 2);
+  assert.equal(intact.match(/class="gravel"/g)?.length, 1);
+  assert.doesNotMatch(intact, /class="gap"|NaN|Infinity/);
 });
 
 test('all five clean files match their external hashes', async () => {

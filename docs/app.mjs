@@ -1,11 +1,15 @@
-import { inspect } from './engine.mjs';
-import { compareRuns, runs, seconds } from './service.mjs';
+import { inspect, trackPlan } from './engine.mjs';
+import { compareRuns, lapScale, runs, seconds } from './service.mjs';
+import { drawTrack } from './track.mjs';
 
 const $ = id => document.getElementById(id);
 const words = {
   en: {
     service: 'Restart check', serviceTitle: 'Did the lap record survive?',
-    serviceSub: 'Car 04 set a new record. See what the race service returned after restoring each backup.',
+    serviceSub: 'Choose a backup to see the lap time a fresh process read from the restored save.',
+    difference: 'Time difference', track: 'Quarry · Track map', lapUnit: 'laps',
+    roads: 'road links', route: 'A → B → C → A', reference: 'Dashed = original',
+    grid: 'Checkpoint positions (x, y) in metres', gravel: 'Dotted line = gravel',
     current: 'Latest', stale: 'Older', incomplete: 'Incomplete',
     runError: 'The restart report is missing or inconsistent. Run the Python drill locally.',
     car: 'Car 04 · Best lap', before: 'Before shutdown', after: 'After restart',
@@ -21,8 +25,8 @@ const words = {
       missing: ['Restart blocked', 'The backup lacks world/roads.csv. Without the roads, the checkpoints do not form a track.'],
     },
     title: 'Which backup is intact?',
-    sub: 'Compare three saves from a racing game. Your browser checks each ZIP against the original.',
-    files: 'File check', expand: 'Select a file to compare checksums.', manifest: 'Original hashes',
+    sub: 'Pick a racing game save. Your browser compares the ZIP with the original files.',
+    files: 'File check', expand: 'Select a file for SHA-256.', manifest: 'Original hashes',
     note: 'Only sample files are checked. Nothing is uploaded.', local: 'Run locally',
     explain: 'Run all three examples with Git and Python 3.11 or newer. Python restores each ZIP in a temporary folder, then reads the files back.',
     copy: 'Copy commands', copied: 'Copied', guide: 'Test your own ZIP',
@@ -36,7 +40,10 @@ const words = {
   },
   de: {
     service: 'Neustart', serviceTitle: 'Bleibt die Bestzeit erhalten?',
-    serviceSub: 'Auto 04 fährt einen Rekord. Vergleiche, welche Zeit der Renndienst nach dem Wiederherstellen meldet.',
+    serviceSub: 'Wähle ein Backup und sieh nach, welche Zeit der Renndienst nach dem Neustart meldet.',
+    difference: 'Zeitunterschied', track: 'Quarry · Streckenplan', lapUnit: 'Runden',
+    roads: 'Verbindungen', route: 'A → B → C → A', reference: 'Gestrichelt = Original',
+    grid: 'Kontrollpunkte (x, y) in Metern', gravel: 'Gepunktet = Schotter',
     current: 'Aktuell', stale: 'Älter', incomplete: 'Lückenhaft',
     runError: 'Der Bericht fehlt oder ist widersprüchlich. Starte die Übung lokal mit Python.',
     car: 'Auto 04 · Bestzeit', before: 'Vor dem Stopp', after: 'Nach dem Neustart',
@@ -52,8 +59,8 @@ const words = {
       missing: ['Neustart blockiert', 'Im Backup fehlt world/roads.csv. Ohne die Straßen ergeben die Kontrollpunkte keine befahrbare Strecke.'],
     },
     title: 'Welches Backup ist intakt?',
-    sub: 'Vergleiche drei Spielstände eines Rennspiels. Dein Browser vergleicht jede ZIP-Datei mit dem Original.',
-    files: 'Dateiprüfung', expand: 'Datei anklicken und Prüfsummen vergleichen.', manifest: 'Prüfsummen',
+    sub: 'Wähle einen Spielstand. Dein Browser vergleicht die ZIP-Datei mit dem Original.',
+    files: 'Dateiprüfung', expand: 'Datei für SHA-256 öffnen.', manifest: 'Prüfsummen',
     note: 'Nur Beispieldateien. Es wird nichts hochgeladen.', local: 'Lokal testen',
     explain: 'Starte die drei Beispiele mit Git und Python ab 3.11. Python stellt jede ZIP-Datei in einem temporären Ordner wieder her und liest die Dateien erneut ein.',
     copy: 'Befehle kopieren', copied: 'Kopiert', guide: 'Eigene ZIP prüfen',
@@ -92,24 +99,6 @@ const mark = {
   changed: svg('M12 5v9m0 4v1'), extra: svg('M12 5v14M5 12h14')
 };
 
-// One removable tray per manifest entry, ordered like the file list.
-function rack(rows) {
-  const tones = {ok:['#afaaff','#766bed','#5046cf','#dedaff','#a2ffdd'],
-    changed:['#ffe5a0','#f4ac3a','#bc6716','#fff0c3','#613100']};
-  const stack = rows.map(({ status }, i) => {
-    const [top, face, side, border, led] = tones[status] ?? tones.ok;
-    const tray = status === 'missing'
-      ? '<path d="M0 0 87-37 174 0v12L87 50 0 12Z M0 0 87 38 174 0 M87 38v12" fill="#ffdad5" fill-opacity=".4" stroke="#cf4a38" stroke-width="2" stroke-dasharray="5 4"/>'
-      : '<path d="M0 0 87-37 174 0 87 38Z" fill="'+top+'" stroke="'+border+'"/>' +
-        '<path d="M0 0 87 38v13L0 13Z" fill="'+face+'"/><path d="M87 38 174 0v13L87 51Z" fill="'+side+'"/>' +
-        '<circle cx="12" cy="12" r="2.5" fill="'+led+'"/><circle cx="21" cy="16" r="2" fill="'+led+'"/>' +
-        '<path d="m44 25 32 14m29 0 56-24" stroke="white" opacity=".45" stroke-width="2"/>' +
-        (i === 0 ? '<path d="m62 -5 25-11 25 11-25 11z M62 2l25 11 25-11 M62 9l25 11 25-11" fill="none" stroke="#5145cb" stroke-width="3"/>' : '');
-    return '<g transform="translate(48 '+(46+i*27)+')">'+tray+'</g>';
-  }).reverse().join('');
-  return '<svg viewBox="0 0 270 226"><ellipse cx="135" cy="178" rx="86" ry="22" fill="#413198" opacity=".16" filter="url(#shadow)"/><defs><filter id="shadow" x="-40%" y="-100%" width="180%" height="300%"><feGaussianBlur stdDeviation="10"/></filter></defs>'+stack+'</svg>';
-}
-
 function element(tag, label, cls='') {
   const node = document.createElement(tag);
   node.textContent = label;
@@ -123,7 +112,7 @@ function fileRow(row, t) {
   const badge = element('span', t[row.status], 'badge');
   badge.insertAdjacentHTML('afterbegin', mark[row.status]);
   summary.innerHTML = file;
-  summary.append(element('code', row.path), badge);
+  summary.append(element('code', row.path), element('span', row.size === null ? '—' : row.size + ' B', 'size'), badge);
   summary.insertAdjacentHTML('beforeend', svg('m6 9 6 6 6-6'));
   details.append(summary);
   const box = element('div', '', 'hashes');
@@ -138,6 +127,15 @@ function renderService(t) {
   for (const button of $('runs').children) button.setAttribute('aria-pressed', button.dataset.run === run);
   if (!recovery) return;
   const {before, after, matched, files, ok} = recovery[run];
+  const {ticks, percent} = lapScale(recovery);
+  $('ticks').replaceChildren(...ticks.map(tick => {
+    const line = element('span', '');
+    line.append(element('b', tick + ' s'));
+    return line;
+  }));
+  $('timing').className = run;
+  $('ruler').style.setProperty('--start', percent(before) + '%');
+  $('ruler').style.setProperty('--finish', percent(after ?? before) + '%');
   $('before').textContent = seconds(before, language);
   $('after').textContent = after === null ? '—' : seconds(after, language);
   $('delta').textContent = after === null ? t.unknown : (ok ? '±' : '+') + seconds(after - before, language);
@@ -148,6 +146,8 @@ function renderService(t) {
   $('hash-check').textContent = matched + ' / ' + files;
   $('boot').textContent = after === null ? t.blocked : 'GET /race · 200';
   $('saved').textContent = after === null ? '—' : ok ? t.yes : t.no;
+  $('saved').className = ok ? 'ok' : 'issue';
+  $('boot').className = after === null ? 'issue' : '';
   $('recovery').hidden = false;
 }
 
@@ -176,17 +176,31 @@ function render() {
   }
   $('error').textContent = t.error;
   if (!data) return;
-  const { rows, bytes } = data[choice];
+  const { rows, bytes, plan } = data[choice];
   for (const button of $('picker').children) button.setAttribute('aria-pressed', button.value === choice);
   const matching = rows.filter(row => row.status === 'ok').length;
   const status = rows.find(row => row.status !== 'ok')?.status ?? 'ok';
   const [title, hint] = {ok:['success','pass'], changed:['edit','laps'], missing:['lost','road']}[status];
   $('score').className = status;
-  $('score').textContent = t.matched(matching, rows.length);
+  $('score').textContent = matching + ' / ' + rows.length;
+  $('score').setAttribute('aria-label', t.matched(matching, rows.length));
   $('verdict').textContent = t[title];
   $('hint').textContent = t[hint];
-  $('art').innerHTML = rack(rows);
-  $('rows').replaceChildren(...rows.map(row => fileRow(row, t)));
+  const original = data.clean.plan;
+  $('art').innerHTML = drawTrack(plan, original);
+  $('coordinates').textContent = t.grid + '. ' + plan.points.map(p => p.id + ' (' + p.x + ', ' + p.y + ')').join(' · ');
+  $('road-count').textContent = plan.roads.length + '/' + original.roads.length + ' ' + t.roads;
+  $('road-count').className = plan.roads.length ? '' : 'warning';
+  $('map-key').textContent = plan.roads.length ? t.route : t.reference;
+  $('surface').textContent = plan.roads.length ? t.gravel : '';
+  $('lap-count').textContent = (plan.laps === original.laps ? '' : original.laps + ' → ') + plan.laps + ' ' + t.lapUnit;
+  $('lap-count').className = plan.laps === original.laps ? '' : 'warning';
+  const expanded = new Set(Array.from($('rows').querySelectorAll('details[open] summary code'), el => el.textContent));
+  $('rows').replaceChildren(...rows.map(row => {
+    const details = fileRow(row, t);
+    details.open = expanded.has(row.path);
+    return details;
+  }));
   $('size').textContent = 'ZIP · ' + bytes + ' B';
   $('download').href = './samples/' + choice + '.zip';
   $('report').hidden = false;
@@ -241,7 +255,9 @@ try {
     const differences = rows.filter(row => row.status !== 'ok').map(row => row.status + ' ' + row.path);
     const known = {clean:'', missing:'missing world/roads.csv', changed:'changed config/server.ini'};
     if (rows.length !== 5 || differences.join(',') !== known[id]) throw new Error('Unexpected sample');
-    return [id, {rows, bytes: bytes.length}];
+    const plan = trackPlan(bytes);
+    if (plan.laps !== (id === 'changed' ? 8 : 3)) throw new Error('Unexpected lap count');
+    return [id, {rows, bytes: bytes.length, plan}];
   }));
   data = Object.fromEntries(reports);
   for (const [i,id] of cases.entries()) {
