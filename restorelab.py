@@ -1,6 +1,7 @@
 """Restore small, trusted ZIP backups in isolation and compare file contents."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -143,7 +144,9 @@ def validate_entries(archive):
             raise ValueError("Expected unencrypted stored or deflated files")
 
 
-def restore_and_scan(path):
+@contextmanager
+def restored(path):
+    """Keep the isolated restore alive until the caller finishes checking it."""
     if not path.is_file() or path.stat().st_size > MAX_ARCHIVE:
         raise ValueError("Expected a ZIP file up to 72 MiB")
     with zipfile.ZipFile(path) as archive, tempfile.TemporaryDirectory(prefix="restorelab-") as tmp:
@@ -159,6 +162,11 @@ def restore_and_scan(path):
                     dest.write(data)
                 if dest.tell() != item.file_size:
                     raise ValueError(f"Restored size mismatch for {item.filename!r}")
+        yield root
+
+
+def restore_and_scan(path):
+    with restored(path) as root:
         return scan(root)
 
 
@@ -203,6 +211,82 @@ def demo():
     return 0
 
 
+SERVICE_CASES = ("current", "stale", "missing")
+
+
+def service_drill(case):
+    """Use a real backup, then compare separate HTTP processes across a cold start."""
+    from fixtures import FILES
+    from race_service import request, running
+
+    if case not in SERVICE_CASES:
+        raise ValueError("Unknown race service case")
+    with tempfile.TemporaryDirectory(prefix="race-drill-") as work:
+        archive = Path(work) / "save.zip"
+        manifest = Path(work) / "reference.json"
+
+        def snapshot(source):
+            # The single writer is idle between HTTP requests.
+            create_manifest(source, manifest)
+            with zipfile.ZipFile(archive, "x") as backup:
+                for name in sorted(FILES):
+                    if case == "missing" and name == "world/roads.csv":
+                        continue
+                    backup.write(source / name, name)
+
+        with tempfile.TemporaryDirectory(dir=work) as original:
+            source = Path(original)
+            for name, data in FILES.items():
+                target = source / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            with running(source) as port:
+                initial = request(port)
+                if case == "stale":
+                    snapshot(source)
+                posted = request(port, {"car": "04", "lap_ms": 81050})
+                before = request(port)
+                if (before != posted or before["best_ms"]["04"] != 81050
+                        or initial["best_ms"]["04"] <= 81050):
+                    raise ValueError("Race service did not save the new record")
+                if case != "stale":
+                    snapshot(source)
+
+        # Both the first process and its files are gone. Only the ZIP and
+        # independent reference remain on disk. Never boot a mismatched copy.
+        expected = load_manifest(manifest)
+        after = None
+        with restored(archive) as recovered:
+            actual = scan(recovered)
+            if expected == actual:
+                with running(recovered) as port:
+                    after = request(port)
+        return {
+            "case": case,
+            "files": len(expected),
+            "matched": sum(actual.get(name) == digest for name, digest in expected.items()),
+            "missing": sorted(expected.keys() - actual.keys()),
+            "before": before,
+            "after": after,
+            "ok": before == after,
+        }
+
+
+def show_service(report):
+    print(f"Race service / {report['case']} / loopback HTTP")
+    print(f"Before shutdown: car 04 in {report['before']['best_ms']['04']} ms")
+    print(f"Restored files: {report['matched']}/{report['files']} match the snapshot")
+    if report["after"] is None:
+        for path in report["missing"]:
+            print(f"  missing: {path}")
+        print("FAIL  File check failed. Restart blocked.")
+        return
+    state = report["after"]
+    print(f"After restart: car 04 in {state['best_ms']['04']} ms")
+    print(f"GET /race: {state['track']}, {state['laps']} laps, {' -> '.join(state['route'])}")
+    print("PASS  Race state recovered." if report["ok"] else "FAIL  Race state changed.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -214,6 +298,10 @@ def main(argv=None):
     audit.add_argument("manifest", type=Path)
     audit.add_argument("--json", action="store_true", help="Write machine-readable results")
     commands.add_parser("demo", help="Run three synthetic restore drills")
+    service = commands.add_parser("service", help="Back up and restart a local race service")
+    service.add_argument("--case", choices=SERVICE_CASES, default="current",
+                         help="Keep the latest save, an earlier save or an incomplete save")
+    service.add_argument("--json", action="store_true", help="Write machine-readable results")
     args = parser.parse_args(argv)
     try:
         if args.command == "demo":
@@ -222,9 +310,14 @@ def main(argv=None):
             count = create_manifest(args.source, args.output)
             print(f"Recorded {count} files in {args.output}")
             return 0
-        report = check(args.archive, args.manifest)
+        if args.command == "service":
+            report = service_drill(args.case)
+        else:
+            report = check(args.archive, args.manifest)
         if args.json:
             print(json.dumps(report, sort_keys=True))
+        elif args.command == "service":
+            show_service(report)
         else:
             show(report)
         return 0 if report["ok"] else 1

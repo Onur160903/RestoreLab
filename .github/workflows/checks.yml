@@ -32,11 +32,12 @@ jobs:
         run: |
           python -B -m unittest -v
           python -B restorelab.py demo
-      - name: Check the published files against regenerated samples
+          python -B restorelab.py service
+      - name: Reproduce ZIPs and HTTP recovery results from scratch
         run: |
-          python -B fixtures.py
+          python -B fixtures.py --service
           git diff --exit-code -- docs/samples
       - name: Check the browser engine
         run: |
           node --check docs/app.mjs
-          node --test test_engine.mjs
+          node --test test_engine.mjs test_service.mjs
